@@ -11,17 +11,20 @@ export const authenticateToken = (
   next: NextFunction,
 ) => {
   const authHeader = req.headers['authorization']
-  const token = authHeader && authHeader.split(' ')[1]
+  const token = authHeader?.match(/^Bearer (\S+)$/i)?.[1]
 
   if (!token) {
     return res.status(401).json({ message: 'No token provided' })
   }
 
-  const jwtSecret = process.env.JWT_SECRET || 'BenCuber@2002'
+  const jwtSecret = process.env.JWT_SECRET
+  if (!jwtSecret || jwtSecret.length < 32) {
+    return res.status(503).json({ message: 'Sign-in service unavailable' })
+  }
 
-  jwt.verify(token, jwtSecret, (err, decoded) => {
+  jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }, (err, decoded) => {
     if (err) {
-      return res.status(403).json({ message: 'Invalid or expired token' })
+      return res.status(401).json({ message: 'Invalid or expired token' })
     }
 
     if (decoded && typeof decoded === 'object' && 'userId' in decoded) {
@@ -31,4 +34,3 @@ export const authenticateToken = (
     next()
   })
 }
-

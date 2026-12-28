@@ -31,7 +31,10 @@ router.post('/login', async (req: Request, res: Response) => {
       return res.status(401).json({ message: 'Invalid credentials' })
     }
 
-    const jwtSecret = process.env.JWT_SECRET || 'BenCuber@2002'
+    const jwtSecret = process.env.JWT_SECRET
+    if (!jwtSecret || jwtSecret.length < 32) {
+      return res.status(503).json({ message: 'Sign-in service unavailable' })
+    }
     const token = jwt.sign({ userId: user.user_id }, jwtSecret, {
       expiresIn: '1h',
     })
@@ -98,7 +101,10 @@ router.get('/verify', async (req: Request, res: Response) => {
       return res.status(401).json({ message: 'No token provided' })
     }
 
-    const jwtSecret = process.env.JWT_SECRET || 'BenCuber@2002'
+    const jwtSecret = process.env.JWT_SECRET
+    if (!jwtSecret || jwtSecret.length < 32) {
+      return res.status(503).json({ message: 'Sign-in service unavailable' })
+    }
 
     try {
       const decoded = jwt.verify(token, jwtSecret)

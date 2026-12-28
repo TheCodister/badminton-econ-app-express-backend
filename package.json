@@ -12,7 +12,7 @@
     "start:prod": "node dist/server.js",
     "lint": "eslint \"src/**/*.ts\" --fix",
     "format": "prettier --write \"src/**/*.ts\"",
-    "vercel-build": "prisma generate && prisma migrate deploy && npm run build"
+    "vercel-build": "prisma generate && npm run build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.1",
@@ -20,7 +20,8 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.18.2",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "saxes": "6.0.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
