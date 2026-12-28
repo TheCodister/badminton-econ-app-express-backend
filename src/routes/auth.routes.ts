@@ -9,7 +9,6 @@ const router: Router = express.Router()
 router.post('/login', async (req: Request, res: Response) => {
   try {
     const { mail, password } = req.body
-    console.log(req.body)
 
     if (!mail || !password) {
       return res
