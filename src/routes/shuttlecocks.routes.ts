@@ -1,3 +1,5 @@
+import { requireAdmin } from '../middleware/auth'
+import { catalogProduct, dollars } from '../commerce/catalog'
 import { Brand, Prisma } from '@prisma/client'
 import express, { Request, Response, Router } from 'express'
 import prisma from '../config/prisma'
@@ -5,7 +7,7 @@ import prisma from '../config/prisma'
 const router: Router = express.Router()
 
 // Create shuttlecock
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', ...requireAdmin, async (req: Request, res: Response) => {
   try {
     const { shuttlecock, ...productData } = req.body
 
@@ -28,12 +30,14 @@ router.post('/', async (req: Request, res: Response) => {
 })
 
 // Bulk create shuttlecocks
-router.post('/bulk', async (req: Request, res: Response) => {
+router.post('/bulk', ...requireAdmin, async (req: Request, res: Response) => {
   try {
     const data = req.body
 
     if (!Array.isArray(data)) {
-      return res.status(400).json({ message: 'Expected an array of shuttlecocks' })
+      return res
+        .status(400)
+        .json({ message: 'Expected an array of shuttlecocks' })
     }
 
     const created = await prisma.$transaction(
@@ -84,7 +88,9 @@ router.get('/', async (req: Request, res: Response) => {
     }
 
     if (filters.shuttle_type) {
-      const types = (filters.shuttle_type as string).split(',').map((t) => t.trim())
+      const types = (filters.shuttle_type as string)
+        .split(',')
+        .map((t) => t.trim())
       where.OR = types.map((t) => ({
         shuttle_type: { contains: t, mode: 'insensitive' },
       }))
@@ -107,7 +113,9 @@ router.get('/', async (req: Request, res: Response) => {
       })
     }
 
-    const take = filters.limit ? parseInt(filters.limit as string, 10) : undefined
+    const take = filters.limit
+      ? parseInt(filters.limit as string, 10)
+      : undefined
     const page = filters.page ? parseInt(filters.page as string, 10) : 1
     const skip = take ? (page - 1) * take : undefined
 
@@ -122,7 +130,7 @@ router.get('/', async (req: Request, res: Response) => {
       orderBy,
       take,
       skip,
-      include: { product: true },
+      include: { product: catalogProduct },
     })
 
     return res.json({
@@ -131,7 +139,7 @@ router.get('/', async (req: Request, res: Response) => {
         ...s,
         product: {
           ...s.product,
-          price: parseFloat((+s.product.price / 24000).toFixed(2)),
+          price: dollars(s.product.price),
         },
       })),
     })
@@ -148,7 +156,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 
     const shuttlecock = await prisma.shuttlecock.findUnique({
       where: { id },
-      include: { product: true },
+      include: { product: catalogProduct },
     })
 
     if (!shuttlecock) {
@@ -159,7 +167,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       ...shuttlecock,
       product: {
         ...shuttlecock.product,
-        price: parseFloat((+shuttlecock.product.price / 24000).toFixed(2)),
+        price: dollars(shuttlecock.product.price),
       },
     })
   } catch (error) {

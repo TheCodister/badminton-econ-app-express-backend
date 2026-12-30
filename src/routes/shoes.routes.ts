@@ -1,11 +1,30 @@
+import { requireAdmin } from '../middleware/auth'
+import { catalogProduct, dollars } from '../commerce/catalog'
 import { Brand, Prisma } from '@prisma/client'
 import express, { Request, Response, Router } from 'express'
 import prisma from '../config/prisma'
 
 const router: Router = express.Router()
 
+function availableSizes(
+  product: {
+    stock: number
+    status: string
+    variants?: { option: string; stock: number }[]
+  },
+  listed: Prisma.JsonValue,
+) {
+  if (!product.variants)
+    return Array.isArray(listed)
+      ? listed.filter((size): size is string => typeof size === 'string')
+      : []
+  return product.stock > 0 && product.status === 'AVAILABLE'
+    ? product.variants.filter((v) => v.stock > 0).map((v) => v.option)
+    : []
+}
+
 // Create shoe
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', ...requireAdmin, async (req: Request, res: Response) => {
   try {
     const { shoes, ...productData } = req.body
 
@@ -28,7 +47,7 @@ router.post('/', async (req: Request, res: Response) => {
 })
 
 // Bulk create shoes
-router.post('/bulk', async (req: Request, res: Response) => {
+router.post('/bulk', ...requireAdmin, async (req: Request, res: Response) => {
   try {
     const data = req.body
 
@@ -106,23 +125,16 @@ router.get('/', async (req: Request, res: Response) => {
     let allShoes = await prisma.shoes.findMany({
       where,
       orderBy,
-      include: { product: true },
+      include: { product: catalogProduct },
     })
 
-    // Filter by size in memory (since Prisma JSON array filtering is complex)
-    if (requestedAvailableSizes && requestedAvailableSizes.length > 0) {
-      allShoes = allShoes.filter((shoe) => {
-        const availableSizes = Array.isArray(shoe.available_size)
-          ? shoe.available_size
-          : typeof shoe.available_size === 'string'
-            ? JSON.parse(shoe.available_size)
-            : []
-        return requestedAvailableSizes.some((size) =>
-          availableSizes.includes(size),
-        )
-      })
+    if (requestedAvailableSizes?.length) {
+      allShoes = allShoes.filter(({ product, available_size }) =>
+        availableSizes(product, available_size).some((size) =>
+          requestedAvailableSizes.includes(size),
+        ),
+      )
     }
-
     if (requestedSizes && requestedSizes.length > 0) {
       allShoes = allShoes.filter((shoe) => {
         const sizes = Array.isArray(shoe.size)
@@ -135,7 +147,9 @@ router.get('/', async (req: Request, res: Response) => {
     }
 
     // Apply pagination after filtering
-    const take = filters.limit ? parseInt(filters.limit as string, 10) : undefined
+    const take = filters.limit
+      ? parseInt(filters.limit as string, 10)
+      : undefined
     const page = filters.page ? parseInt(filters.page as string, 10) : 1
     const skip = take ? (page - 1) * take : undefined
 
@@ -146,9 +160,10 @@ router.get('/', async (req: Request, res: Response) => {
       total: totalCount,
       data: shoes.map((s) => ({
         ...s,
+        available_size: availableSizes(s.product, s.available_size),
         product: {
           ...s.product,
-          price: parseFloat((+s.product.price / 24000).toFixed(2)),
+          price: dollars(s.product.price),
         },
       })),
     })
@@ -165,7 +180,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 
     const shoe = await prisma.shoes.findUnique({
       where: { id },
-      include: { product: true },
+      include: { product: catalogProduct },
     })
 
     if (!shoe) {
@@ -174,9 +189,10 @@ router.get('/:id', async (req: Request, res: Response) => {
 
     return res.json({
       ...shoe,
+      available_size: availableSizes(shoe.product, shoe.available_size),
       product: {
         ...shoe.product,
-        price: parseFloat((+shoe.product.price / 24000).toFixed(2)),
+        price: dollars(shoe.product.price),
       },
     })
   } catch (error) {

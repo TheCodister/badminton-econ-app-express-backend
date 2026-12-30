@@ -1,5 +1,8 @@
 import cors from 'cors'
 import 'dotenv/config'
+import { catalogOnly } from './commerce/catalog'
+import inventoryRoutes from './routes/inventory.routes'
+import ordersRoutes from './routes/orders.routes'
 import express, { Express } from 'express'
 import discoveryRoutes from './routes/discovery.routes'
 import authRoutes from './routes/auth.routes'
@@ -31,6 +34,18 @@ app.use(
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
+// Keep checkout requests away from tables that do not exist in a catalog preview.
+if (catalogOnly) {
+  app.use(['/shoppingcart', '/orders', '/inventory'], (_req, res) => {
+    res
+      .status(503)
+      .json({
+        message:
+          'Catalog preview only. Bag, orders and stock updates need the checkout database migration.',
+      })
+  })
+}
+
 // Routes
 app.use('/auth', authRoutes)
 app.use('/discovery', discoveryRoutes)
@@ -39,6 +54,8 @@ app.use('/rackets', racketsRoutes)
 app.use('/shuttlecocks', shuttlecocksRoutes)
 app.use('/shoes', shoesRoutes)
 app.use('/shoppingcart', cartRoutes)
+app.use('/orders', ordersRoutes)
+app.use('/inventory', inventoryRoutes)
 
 // Health check
 app.get('/health', (req, res) => {

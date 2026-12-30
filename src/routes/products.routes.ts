@@ -1,3 +1,4 @@
+import { dollars } from '../commerce/catalog'
 import express, { Request, Response, Router } from 'express'
 import prisma from '../config/prisma'
 
@@ -44,7 +45,7 @@ router.get('/', async (req: Request, res: Response) => {
     // Convert prices from VND to USD and determine product type
     const productsWithUSD = products.map((product) => {
       let productType = 'unknown'
-      
+
       // Determine product type based on which relation exists
       // Since these are one-to-one relations, check if the array has any items
       if (product.racket && product.racket.length > 0) {
@@ -59,7 +60,7 @@ router.get('/', async (req: Request, res: Response) => {
         id: product.id,
         product_name: product.product_name,
         image_url: product.image_url,
-        price: parseFloat((+product.price / 24000).toFixed(2)),
+        price: dollars(product.price),
         product_type: productType,
       }
     })
@@ -72,4 +73,3 @@ router.get('/', async (req: Request, res: Response) => {
 })
 
 export default router
-

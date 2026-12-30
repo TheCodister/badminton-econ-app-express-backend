@@ -1,3 +1,5 @@
+import { requireAdmin } from '../middleware/auth'
+import { catalogProduct, dollars } from '../commerce/catalog'
 import express, { Request, Response, Router } from 'express'
 import { Prisma, Brand, Balance, Stiffness } from '@prisma/client'
 import prisma from '../config/prisma'
@@ -5,7 +7,7 @@ import prisma from '../config/prisma'
 const router: Router = express.Router()
 
 // Create racket
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', ...requireAdmin, async (req: Request, res: Response) => {
   try {
     const { racket, ...productData } = req.body
 
@@ -28,7 +30,7 @@ router.post('/', async (req: Request, res: Response) => {
 })
 
 // Bulk create rackets
-router.post('/bulk', async (req: Request, res: Response) => {
+router.post('/bulk', ...requireAdmin, async (req: Request, res: Response) => {
   try {
     const data = req.body
 
@@ -120,7 +122,9 @@ router.get('/', async (req: Request, res: Response) => {
       })
     }
 
-    const take = filters.limit ? parseInt(filters.limit as string, 10) : undefined
+    const take = filters.limit
+      ? parseInt(filters.limit as string, 10)
+      : undefined
     const page = filters.page ? parseInt(filters.page as string, 10) : 1
     const skip = take ? (page - 1) * take : undefined
 
@@ -135,7 +139,7 @@ router.get('/', async (req: Request, res: Response) => {
       orderBy,
       take,
       skip,
-      include: { product: true },
+      include: { product: catalogProduct },
     })
 
     return res.json({
@@ -144,7 +148,7 @@ router.get('/', async (req: Request, res: Response) => {
         ...r,
         product: {
           ...r.product,
-          price: parseFloat((+r.product.price / 24000).toFixed(2)),
+          price: dollars(r.product.price),
         },
       })),
     })
@@ -161,7 +165,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 
     const racket = await prisma.racket.findUnique({
       where: { id },
-      include: { product: true },
+      include: { product: catalogProduct },
     })
 
     if (!racket) {
@@ -172,7 +176,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       ...racket,
       product: {
         ...racket.product,
-        price: parseFloat((+racket.product.price / 24000).toFixed(2)),
+        price: dollars(racket.product.price),
       },
     })
   } catch (error) {
@@ -182,4 +186,3 @@ router.get('/:id', async (req: Request, res: Response) => {
 })
 
 export default router
-

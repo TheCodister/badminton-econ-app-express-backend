@@ -77,6 +77,7 @@ model User {
   branch_id    String?  // Nullable, only for admins
   branch       Branch?  @relation("AdminBranch", fields: [branch_id], references: [branch_id])
 
+  quotes       CheckoutQuote[]
   orders       Order[]
   shoppingCart ShoppingCart?
 
@@ -108,6 +109,7 @@ model CartItem {
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
 
+  option     String @default("")
   @@map("cart_items")
 }
 
@@ -118,6 +120,10 @@ model Order {
   customer     User    @relation(fields: [customer_id], references: [user_id])
   total_price  Decimal     @db.Decimal(10, 2) // Use Decimal here
   order_items  OrderItem[]
+  quoteId String? @unique
+  receipt Json?
+  status String @default("PLACED")
+  tracking String?
 
   @@index([customer_id]) // Add index on customer_id
   @@map("orders")
@@ -158,6 +164,7 @@ model Product {
   shoes              Shoes[]      @relation // One-to-one relation
   shuttlecocks       Shuttlecock[]  @relation // One-to-one relation
 
+  variants    Variant[]
   cartItems   CartItem[]  // One-to-many relation
   orderItems  OrderItem[] // One-to-many relation
 
@@ -236,4 +243,22 @@ model DiscoveryRun {
   changed    Int      @default(0)
   rejected   Int      @default(0)
   error      String?
+}
+
+
+model Variant {
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  option String
+  stock Int
+  @@id([productId, option])
+}
+
+model CheckoutQuote {
+  id String @id @default(uuid())
+  customerId String
+  customer User @relation(fields: [customerId], references: [user_id], onDelete: Cascade)
+  expiresAt DateTime
+  snapshot Json
+  @@index([expiresAt])
 }

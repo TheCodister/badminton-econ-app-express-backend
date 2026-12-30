@@ -1,3 +1,4 @@
+import prisma from '../config/prisma'
 import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 
@@ -27,10 +28,35 @@ export const authenticateToken = (
       return res.status(401).json({ message: 'Invalid or expired token' })
     }
 
-    if (decoded && typeof decoded === 'object' && 'userId' in decoded) {
-      req.userId = decoded.userId as string
+    if (
+      !decoded ||
+      typeof decoded !== 'object' ||
+      typeof decoded.userId !== 'string' ||
+      !decoded.userId.trim() ||
+      typeof decoded.exp !== 'number'
+    ) {
+      return res.status(401).json({ message: 'Invalid session' })
     }
-
+    req.userId = decoded.userId
     next()
   })
 }
+
+export const requireAdmin = [
+  authenticateToken,
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const user = await prisma.user.findUnique({
+        where: { user_id: req.userId },
+        select: { role: true },
+      })
+      if (user?.role !== 'ADMIN')
+        return res
+          .status(403)
+          .json({ message: 'Administrator access is required' })
+      next()
+    } catch (error) {
+      next(error)
+    }
+  },
+]

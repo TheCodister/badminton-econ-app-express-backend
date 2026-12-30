@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { Router, RequestHandler } from 'express'
 import prisma from '../config/prisma'
-import { authenticateToken, AuthRequest } from '../middleware/auth'
+import { requireAdmin, AuthRequest } from '../middleware/auth'
 import { DiscoveryConflict, DiscoveryService } from '../discovery/service'
 
 const router: Router = Router()
@@ -22,30 +22,10 @@ function handler(fn: RequestHandler): RequestHandler {
   }
 }
 
-const requireAdmin = [
-  handler((_req, res, next) => {
-    res.setHeader('Cache-Control', 'private, no-store')
-    if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-      res.status(503).json({ message: 'Catalog review is unavailable' })
-      return
-    }
-    next()
-  }),
-  authenticateToken,
-  handler(async (req: AuthRequest, res, next) => {
-    const user =
-      typeof req.userId === 'string' &&
-      (await prisma.user.findUnique({
-        where: { user_id: req.userId },
-        select: { role: true },
-      }))
-    if (!user || user.role !== 'ADMIN') {
-      res.status(403).json({ message: 'Administrator access is required' })
-      return
-    }
-    next()
-  }),
-]
+router.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store')
+  next()
+})
 
 router.get(
   '/published',
